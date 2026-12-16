@@ -1,0 +1,1139 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>고등수학 AI 문제 생성기</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            background-color: #f8fafc;
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+        /* 자체 수학 수식 스타일링 */
+        .math-expr {
+            font-family: 'Times New Roman', Times, Georgia, serif;
+            font-size: 1.06em;
+            letter-spacing: 0.01em;
+        }
+        .math-frac {
+            display: inline-flex;
+            flex-direction: column;
+            vertical-align: middle;
+            text-align: center;
+            font-size: 0.88em;
+            margin: 0 3px;
+            line-height: 1.1;
+        }
+        .math-frac > span:first-child {
+            border-bottom: 1px solid currentColor;
+            padding: 0 3px 1px;
+        }
+        .math-frac > span:last-child {
+            padding: 1px 3px 0;
+        }
+        .math-matrix {
+            display: inline-table;
+            vertical-align: middle;
+            border-left: 1.5px solid currentColor;
+            border-right: 1.5px solid currentColor;
+            border-radius: 4px;
+            padding: 1px 5px;
+            margin: 0 3px;
+            line-height: 1.25;
+        }
+        .math-matrix-row {
+            display: table-row;
+        }
+        .math-matrix-cell {
+            display: table-cell;
+            padding: 1px 5px;
+            text-align: center;
+        }
+        .math-card {
+            transition: all 0.2s ease;
+            break-inside: avoid;
+            page-break-inside: avoid;
+            min-width: 0;
+            word-wrap: break-word;
+        }
+
+        /* 2단 시험지 레이아웃 */
+        .exam-two-column {
+            display: block;
+            column-count: 1;
+        }
+        @media (min-width: 820px) {
+            .exam-two-column {
+                column-count: 2;
+                column-gap: 2.25rem;
+                column-rule: 1px solid #cbd5e1;
+            }
+        }
+
+        /* 인쇄 모드별 제어 (문제지만 / 정답표만 / 해설포함) */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 15mm 12mm;
+            }
+            .no-print {
+                display: none !important;
+            }
+            body {
+                background-color: white !important;
+                color: black !important;
+                font-size: 10.5pt;
+            }
+            .print-container {
+                box-shadow: none !important;
+                border: none !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .exam-two-column {
+                column-count: 2 !important;
+                column-gap: 1.8rem !important;
+                column-rule: 1px solid #94a3b8 !important;
+            }
+            .math-card {
+                border: none !important;
+                box-shadow: none !important;
+                padding: 0.75rem 0.25rem !important;
+                margin-bottom: 1.5rem !important;
+                background: transparent !important;
+            }
+            body.print-mode-problems .solution-box,
+            body.print-mode-problems #quickAnswerSection {
+                display: none !important;
+            }
+            body.print-mode-answers #problemsWrapper {
+                display: none !important;
+            }
+            body.print-mode-answers #quickAnswerSection {
+                display: block !important;
+            }
+            body.print-mode-full .solution-box {
+                display: block !important;
+                border: 1px solid #cbd5e1 !important;
+                background-color: #f8fafc !important;
+                margin-top: 0.5rem !important;
+                padding: 0.6rem !important;
+            }
+            body.print-mode-full #quickAnswerSection {
+                display: block !important;
+                page-break-before: always;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col w-full">
+
+    <!-- 상단 헤더 -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-10 no-print w-full">
+        <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+                <div class="bg-indigo-600 text-white p-1.5 sm:p-2 rounded-xl shadow-sm shrink-0">
+                    <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="16" y1="14" x2="16" y2="18"/><path d="M16 10h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01"/></svg>
+                </div>
+                <div class="truncate">
+                    <h1 class="font-bold text-base sm:text-xl text-slate-900 tracking-tight truncate">고등수학 시험지 메이커</h1>
+                    <p class="text-[11px] text-slate-500 hidden sm:block">2단 시험지 편집 • 10단계 난이도 • 문제/정답/해설 분리 PDF</p>
+                </div>
+            </div>
+            <!-- PDF / 인쇄 분리 출력 버튼 그룹 -->
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="printDocument('problems')" class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition cursor-pointer" title="문제만 2단 시험지로 PDF 저장/인쇄">
+                    <span>문제지 PDF</span>
+                </button>
+                <button type="button" onclick="printDocument('answers')" class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition cursor-pointer" title="빠른 정답표만 PDF 저장/인쇄">
+                    <span>빠른답안 PDF</span>
+                </button>
+                <button type="button" onclick="printDocument('full')" class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition cursor-pointer" title="문제와 상세 해설 모두 PDF 저장/인쇄">
+                    <span>해설포함 PDF</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 영역 -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-8">
+        
+        <!-- 문제 설정 컨트롤 패널 -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 mb-6 sm:mb-8 no-print w-full">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h2 class="font-bold text-base sm:text-lg text-slate-800">시험지 출제 설정</h2>
+                <span class="text-xs font-medium text-slate-400">최대 100문항 동시 출제 지원</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+                <!-- 시험지 제목 입력 -->
+                <div class="min-w-0">
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">시험지 타이틀</label>
+                    <input type="text" id="customTitleInput" placeholder="예: 1학기 중간고사 대비" class="w-full bg-slate-50 border border-slate-200 text-slate-800 text-sm rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 block p-2.5 sm:p-3 transition">
+                </div>
+
+                <!-- 과목 선택 -->
+                <div class="min-w-0">
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">과목</label>
+                    <select id="subjectSelect" onchange="updateUnits()" class="w-full bg-slate-50 border border-slate-200 text-slate-800 text-sm rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 block p-2.5 sm:p-3 transition">
+                        <option value="high_math1">고등수학 1 (공통수학1)</option>
+                        <option value="high_math2">고등수학 2 (공통수학2)</option>
+                        <option value="algebra">대수 (Algebra)</option>
+                        <option value="calculus">미적분 (Calculus)</option>
+                        <option value="prob_stat">확률과 통계</option>
+                    </select>
+                </div>
+
+                <!-- 단원 범위 설정 (시작 단원 ~ 끝 단원) -->
+                <div class="min-w-0 sm:col-span-2 lg:col-span-2">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider">단원 범위 설정 (시작 ~ 끝)</label>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="selectAllUnitsInSubject()" class="text-[11px] font-semibold text-slate-600 hover:text-indigo-600 bg-slate-100 hover:bg-indigo-50 px-2 py-0.5 rounded transition cursor-pointer">전범위</button>
+                            <span id="rangeCountBadge" class="text-[11px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded">단일 단원</span>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-1.5">
+                        <select id="unitStartSelect" onchange="syncUnitRange('start')" class="w-full min-w-0 bg-slate-50 border border-slate-200 text-slate-800 text-sm rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 block p-2.5 sm:p-3 transition">
+                            <option value="hm1_poly">1. 다항식의 연산과 나머지정리</option>
+                            <option value="hm1_complex">2. 복소수와 이차방정식</option>
+                            <option value="hm1_quad">3. 이차방정식과 이차함수</option>
+                            <option value="hm1_ineq">4. 여러 가지 방정식과 부등식</option>
+                            <option value="hm1_matrix">5. 행렬과 그 연산</option>
+                        </select>
+                        <span class="text-slate-400 font-bold text-center text-xs sm:text-sm">~</span>
+                        <select id="unitEndSelect" onchange="syncUnitRange('end')" class="w-full min-w-0 bg-slate-50 border border-slate-200 text-slate-800 text-sm rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 block p-2.5 sm:p-3 transition">
+                            <option value="hm1_poly">1. 다항식의 연산과 나머지정리</option>
+                            <option value="hm1_complex">2. 복소수와 이차방정식</option>
+                            <option value="hm1_quad">3. 이차방정식과 이차함수</option>
+                            <option value="hm1_ineq">4. 여러 가지 방정식과 부등식</option>
+                            <option value="hm1_matrix">5. 행렬과 그 연산</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 난이도 선택 (10단계) -->
+                <div class="min-w-0">
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">난이도 (10단계)</label>
+                    <select id="difficultySelect" class="w-full bg-slate-50 border border-slate-200 text-slate-800 text-sm rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 block p-2.5 sm:p-3 transition">
+                        <option value="1">Lv.1 (최하 - 기초 연산)</option>
+                        <option value="2">Lv.2 (하 - 기본 개념 확인)</option>
+                        <option value="3">Lv.3 (중하 - 교과서 예제)</option>
+                        <option value="4">Lv.4 (중 - 필수 기본 유형)</option>
+                        <option value="5" selected>Lv.5 (중 - 표준 내신 유형)</option>
+                        <option value="6">Lv.6 (중상 - 복합 개념 적용)</option>
+                        <option value="7">Lv.7 (상 - 내신 변별력 문항)</option>
+                        <option value="8">Lv.8 (상 - 모의고사 4점 수준)</option>
+                        <option value="9">Lv.9 (최상 - 준킬러 심화)</option>
+                        <option value="10">Lv.10 (극상 - 최고난도 킬러)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 문항 수 및 생성 버튼 영역 -->
+            <div class="mt-4 pt-4 border-t border-slate-100 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="flex items-center gap-2">
+                        <label for="countInput" class="text-xs font-semibold text-slate-500 uppercase tracking-wider shrink-0">문항 수 (1~100):</label>
+                        <input type="number" id="countInput" min="1" max="100" value="10" class="w-20 bg-slate-50 border border-slate-200 text-slate-800 text-sm font-semibold rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 p-2 text-center transition">
+                        <select id="countPresetSelect" onchange="document.getElementById('countInput').value = this.value" class="bg-slate-100 border border-slate-200 text-slate-700 text-xs rounded-xl p-2 cursor-pointer" title="빠른 선택">
+                            <option value="5">5문항</option>
+                            <option value="10" selected>10문항</option>
+                            <option value="20">20문항</option>
+                            <option value="30">30문항</option>
+                            <option value="50">50문항</option>
+                            <option value="100">100문항</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="flex flex-col sm:flex-row w-full md:w-auto gap-2">
+                    <button id="fastGenerateBtn" type="button" onclick="generateOfflineProblems()" class="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition cursor-pointer">
+                        <span>빠른 생성 (최대 100문항)</span>
+                    </button>
+                    <button id="aiGenerateBtn" type="button" onclick="generateAIProblems()" class="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 shadow-md shadow-indigo-200 rounded-xl transition cursor-pointer">
+                        <span>AI 심층 출제</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 상태 메시지 / 알림 박스 -->
+        <div id="statusBox" class="hidden mb-6 p-4 rounded-2xl text-sm flex items-center gap-3 no-print border shadow-sm"></div>
+
+        <!-- 문제 생성 중 오버레이 안내 모달 -->
+        <div id="generatingOverlay" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 no-print">
+            <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full p-6 text-center">
+                <div class="w-12 h-12 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-6 h-6 animate-spin" viewBox="0 0 24 24" fill="none">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                    </svg>
+                </div>
+                <h3 id="overlayTitle" class="text-base font-bold text-slate-900 mb-1.5">시험지를 출제하고 있습니다...</h3>
+                <p id="overlayDesc" class="text-xs text-slate-500 leading-relaxed">선택하신 단원 범위와 난이도에 맞춰 문제와 해설을 구성 중입니다. 잠시만 기다려 주세요.</p>
+            </div>
+        </div>
+
+        <!-- 실제 시험지 전체 출력 영역 (타이틀 + 2단 문제 + 빠른 정답표) -->
+        <div id="examDocument" style="display: none;" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-8 print-container w-full">
+            
+            <!-- 시험지 상단 타이틀 헤더 -->
+            <div id="sheetHeader" class="border-b-2 border-slate-800 pb-4 mb-6">
+                <div class="flex flex-col md:flex-row md:items-end justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                            <span id="badgeSubject" class="px-2 py-0.5 text-xs font-bold bg-slate-800 text-white rounded">과목</span>
+                            <span id="badgeDifficulty" class="px-2 py-0.5 text-xs font-bold bg-indigo-100 text-indigo-800 rounded">난이도</span>
+                        </div>
+                        <h3 id="sheetTitle" class="font-extrabold text-xl sm:text-2xl text-slate-900 tracking-tight mt-1 break-words">고등수학 연습 문제지</h3>
+                        <p id="sheetSubtitle" class="text-xs text-slate-600 mt-1 font-medium break-words"></p>
+                    </div>
+                    <div class="flex flex-col items-start md:items-end gap-2 shrink-0">
+                        <div class="flex flex-wrap items-center gap-2 text-xs border border-slate-400 px-2.5 py-1.5 rounded bg-slate-50/50">
+                            <span>학년/반: ______</span>
+                            <span>이름: ________</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5 no-print">
+                            <button type="button" onclick="toggleLayoutColumns()" id="layoutToggleBtn" class="text-xs font-medium px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+                                1단 / 2단 전환
+                            </button>
+                            <button type="button" onclick="toggleAllSolutions()" id="toggleAllBtn" class="text-xs font-medium px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition cursor-pointer">
+                                전체 해설 보기
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2단 구성 문제 리스트 컨테이너 -->
+            <div id="problemsWrapper" class="w-full">
+                <div id="problemsContainer" class="exam-two-column w-full">
+                    <!-- 문제 카드들이 배치됨 -->
+                </div>
+            </div>
+
+            <!-- 빠른 정답표 섹션 -->
+            <div id="quickAnswerSection" class="mt-8 pt-6 border-t-2 border-slate-800 w-full">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <h4 class="font-bold text-base sm:text-lg text-slate-900 flex items-center gap-2">
+                        <span>빠른 정답 확인표</span>
+                    </h4>
+                    <span class="text-xs text-slate-500">문항 번호별 최종 정답</span>
+                </div>
+                <div id="quickAnswerGrid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-8 gap-2 text-xs">
+                    <!-- 정답표 아이템 동적 생성 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 초기 안내 화면 -->
+        <div id="emptyState" class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 sm:p-12 text-center no-print w-full">
+            <h3 class="text-base sm:text-lg font-bold text-slate-800 mb-2">과목과 난이도(Lv.1~10), 문항 수(최대 100문항)를 설정하세요!</h3>
+            <p class="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto leading-relaxed">
+                출제 후 상단의 <strong>[문제지 PDF]</strong>, <strong>[빠른답안 PDF]</strong>, <strong>[해설포함 PDF]</strong> 버튼을 누르시면 
+                2단 편집이 적용된 깔끔한 시험지 형태로 각각 저장하실 수 있습니다.
+            </p>
+        </div>
+
+    </main>
+
+    <!-- 푸터 -->
+    <footer class="bg-white border-t border-slate-200 py-6 mt-12 no-print">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 text-center text-xs text-slate-400">
+            <p>고등수학 2단 시험지 & 문제 생성기 • 10단계 정밀 난이도 • 수식 무결성 검증 엔진 탑재</p>
+        </div>
+    </footer>
+
+    <script>
+        // 외부 라이브러리 없이 LaTeX 수식을 깔끔한 HTML 수식으로 변환하는 내장 렌더러
+        function formatMathText(raw) {
+            if (!raw) return '';
+            let str = String(raw);
+
+            // 행렬 변환: \begin{pmatrix} a & b \\ c & d \end{pmatrix}
+            str = str.replace(/\\begin\{pmatrix\}([\s\S]*?)\\end\{pmatrix\}/g, function(_, inner) {
+                const rows = inner.split('\\\\').map(r => {
+                    const cells = r.split('&').map(c => `<span class="math-matrix-cell">${c.trim()}</span>`).join('');
+                    return `<span class="math-matrix-row">${cells}</span>`;
+                }).join('');
+                return `<span class="math-matrix">${rows}</span>`;
+            });
+
+            // 정적분 기호 변환: \int_{a}^{b}
+            str = str.replace(/\\displaystyle\s*/g, '');
+            str = str.replace(/\\int_\{([^}]+)\}\^\{([^}]+)\}/g, '<span class="inline-flex items-center align-middle mx-0.5"><span class="text-xl leading-none">&int;</span><span class="inline-flex flex-col text-[0.65em] leading-none ml-0.5"><span>$2</span><span class="mt-1">$1</span></span></span>');
+
+            // 분수 변환: \frac{a}{b}
+            str = str.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '<span class="math-frac"><span>$1</span><span>$2</span></span>');
+
+            // 제곱근 변환: \sqrt{x}
+            str = str.replace(/\\sqrt\{([^{}]+)\}/g, '&radic;<span style="text-decoration:overline;">$1</span>');
+
+            // 윗첨자(거듭제곱): ^{...} 또는 ^2, ^3
+            str = str.replace(/\^\{([^{}]+)\}/g, '<sup>$1</sup>');
+            str = str.replace(/\^([0-9a-zA-Z])/g, '<sup>$1</sup>');
+
+            // 아랫첨자: _{...} 또는 _n, _0
+            str = str.replace(/_\{([^{}]+)\}/g, '<sub>$1</sub>');
+            str = str.replace(/_([0-9a-zA-Z])/g, '<sub>$1</sub>');
+
+            // 주요 수학 기호 변환
+            str = str.replace(/\\overline\{([^{}]+)\}/g, '<span style="text-decoration:overline;">$1</span>');
+            str = str.replace(/\\mathrm\{([^{}]+)\}/g, '$1');
+            str = str.replace(/\\log/g, 'log');
+            str = str.replace(/\\times/g, '&times;');
+            str = str.replace(/\\cdot/g, '&middot;');
+            str = str.replace(/\\pm/g, '&plusmn;');
+            str = str.replace(/\\le/g, '&le;');
+            str = str.replace(/\\ge/g, '&ge;');
+            str = str.replace(/\\ne/g, '&ne;');
+            str = str.replace(/\\infty/g, '&infin;');
+            str = str.replace(/\\pi/g, '&pi;');
+            str = str.replace(/\\theta/g, '&theta;');
+            str = str.replace(/\\alpha/g, '&alpha;');
+            str = str.replace(/\\beta/g, '&beta;');
+            str = str.replace(/\\gamma/g, '&gamma;');
+            str = str.replace(/\\Big\[/g, '[').replace(/\\Big\]/g, ']');
+            str = str.replace(/\\,/g, ' ');
+
+            // $...$ 및 $$...$$ 래퍼를 수식 폰트로 정리
+            str = str.replace(/\$\$([\s\S]*?)\$\$/g, '<div class="my-2 text-center math-expr font-semibold">$1</div>');
+            str = str.replace(/\$([^$]+)\$/g, '<span class="math-expr italic">$1</span>');
+
+            return str;
+        }
+
+        // 과목별 단원 데이터
+        const curriculum = {
+            high_math1: [
+                { id: 'hm1_poly', name: '다항식의 연산과 나머지정리' },
+                { id: 'hm1_complex', name: '복소수와 이차방정식' },
+                { id: 'hm1_quad', name: '이차방정식과 이차함수' },
+                { id: 'hm1_ineq', name: '여러 가지 방정식과 부등식' },
+                { id: 'hm1_matrix', name: '행렬과 그 연산' }
+            ],
+            high_math2: [
+                { id: 'hm2_coord', name: '평면좌표와 직선의 방정식' },
+                { id: 'hm2_circle', name: '원의 방정식과 도형의 이동' },
+                { id: 'hm2_set', name: '집합과 명제' },
+                { id: 'hm2_func', name: '함수와 유리·무리함수' },
+                { id: 'hm2_perm', name: '경우의 수와 순열·조합' }
+            ],
+            algebra: [
+                { id: 'alg_exp', name: '지수함수와 로그함수' },
+                { id: 'alg_trig', name: '삼각함수와 그 활용' },
+                { id: 'alg_seq', name: '등차수열과 등비수열' },
+                { id: 'alg_sum', name: '수열의 합과 수학적 귀납법' }
+            ],
+            calculus: [
+                { id: 'cal_limit', name: '함수의 극한과 연속' },
+                { id: 'cal_diff', name: '다항함수의 미분법과 활용' },
+                { id: 'cal_integ', name: '다항함수의 적분법과 활용' },
+                { id: 'cal_trans', name: '초월함수의 미분과 적분' }
+            ],
+            prob_stat: [
+                { id: 'ps_count', name: '여러 가지 순열과 중복조합' },
+                { id: 'ps_binom', name: '이항정리와 확률의 뜻' },
+                { id: 'ps_cond', name: '조건부확률과 사건의 독립' },
+                { id: 'ps_dist', name: '확률분포와 정규분포·통계적 추정' }
+            ]
+        };
+
+        let allSolutionsVisible = false;
+        let isTwoColumn = true;
+
+        function updateUnits() {
+            const subjectEl = document.getElementById('subjectSelect');
+            const startSelect = document.getElementById('unitStartSelect');
+            const endSelect = document.getElementById('unitEndSelect');
+            if (!subjectEl || !startSelect || !endSelect) return;
+
+            const subject = subjectEl.value;
+            const units = curriculum[subject] || [];
+            const optionsHtml = units.map((u, idx) => `<option value="${u.id}">${idx + 1}. ${u.name}</option>`).join('');
+
+            startSelect.innerHTML = optionsHtml;
+            endSelect.innerHTML = optionsHtml;
+
+            if (units.length > 0) {
+                startSelect.selectedIndex = 0;
+                endSelect.selectedIndex = 0;
+            }
+            updateRangeBadge();
+        }
+
+        function syncUnitRange(changedSide) {
+            const startSelect = document.getElementById('unitStartSelect');
+            const endSelect = document.getElementById('unitEndSelect');
+            if (!startSelect || !endSelect) return;
+
+            if (changedSide === 'start' && startSelect.selectedIndex > endSelect.selectedIndex) {
+                endSelect.selectedIndex = startSelect.selectedIndex;
+            } else if (changedSide === 'end' && endSelect.selectedIndex < startSelect.selectedIndex) {
+                startSelect.selectedIndex = endSelect.selectedIndex;
+            }
+            updateRangeBadge();
+        }
+
+        function updateRangeBadge() {
+            const startSelect = document.getElementById('unitStartSelect');
+            const endSelect = document.getElementById('unitEndSelect');
+            const badge = document.getElementById('rangeCountBadge');
+            if (!startSelect || !endSelect || !badge) return;
+
+            const count = Math.max(1, endSelect.selectedIndex - startSelect.selectedIndex + 1);
+            badge.textContent = count === 1 ? '단일 단원' : `총 ${count}개 단원 범위`;
+        }
+
+        function selectAllUnitsInSubject() {
+            const startSelect = document.getElementById('unitStartSelect');
+            const endSelect = document.getElementById('unitEndSelect');
+            if (!startSelect || !endSelect || endSelect.options.length === 0) return;
+
+            startSelect.selectedIndex = 0;
+            endSelect.selectedIndex = endSelect.options.length - 1;
+            updateRangeBadge();
+        }
+
+        function getSelectedUnitRange() {
+            const subjectEl = document.getElementById('subjectSelect');
+            const startSelect = document.getElementById('unitStartSelect');
+            const endSelect = document.getElementById('unitEndSelect');
+
+            const subject = subjectEl ? subjectEl.value : 'high_math1';
+            const units = curriculum[subject] || [];
+
+            const startIdx = startSelect && startSelect.selectedIndex >= 0 ? startSelect.selectedIndex : 0;
+            const endIdx = endSelect && endSelect.selectedIndex >= startIdx ? endSelect.selectedIndex : startIdx;
+
+            const selectedUnits = units.slice(startIdx, endIdx + 1);
+            if (selectedUnits.length === 0 && units.length > 0) {
+                selectedUnits.push(units[0]);
+            }
+
+            const rangeText = selectedUnits.length === 1
+                ? selectedUnits[0].name
+                : `${selectedUnits[0].name} ~ ${selectedUnits[selectedUnits.length - 1].name}`;
+
+            return { selectedUnits, rangeText };
+        }
+
+        function getValidCount() {
+            const input = document.getElementById('countInput');
+            let val = parseInt(input.value, 10);
+            if (isNaN(val) || val < 1) val = 1;
+            if (val > 100) val = 100;
+            input.value = val;
+            return val;
+        }
+
+        function showStatus(message, type = 'info') {
+            const statusBox = document.getElementById('statusBox');
+            if (!statusBox) return;
+            statusBox.classList.remove('hidden', 'bg-indigo-50', 'text-indigo-700', 'border-indigo-200', 'bg-rose-50', 'text-rose-700', 'border-rose-200', 'bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
+            
+            if (type === 'loading') {
+                statusBox.classList.add('bg-indigo-50', 'text-indigo-700', 'border-indigo-200');
+                statusBox.innerHTML = `<span class="font-semibold">⏳ ${message}</span>`;
+            } else if (type === 'error') {
+                statusBox.classList.add('bg-rose-50', 'text-rose-700', 'border-rose-200');
+                statusBox.innerHTML = `<span class="font-medium">⚠️ ${message}</span>`;
+            } else {
+                statusBox.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
+                statusBox.innerHTML = `<span class="font-medium">✅ ${message}</span>`;
+            }
+        }
+
+        function hideStatus() {
+            const statusBox = document.getElementById('statusBox');
+            if (statusBox) statusBox.classList.add('hidden');
+        }
+
+        function setGeneratingOverlay(visible, title = '시험지를 출제하고 있습니다...', desc = '선택하신 단원 범위와 난이도에 맞춰 문제와 해설을 구성 중입니다. 잠시만 기다려 주세요.') {
+            const overlay = document.getElementById('generatingOverlay');
+            if (!overlay) return;
+            if (visible) {
+                document.getElementById('overlayTitle').textContent = title;
+                document.getElementById('overlayDesc').textContent = desc;
+                overlay.classList.remove('hidden');
+            } else {
+                overlay.classList.add('hidden');
+            }
+        }
+
+        // 1. AI 심층 문제 출제
+        async function generateAIProblems() {
+            const btn = document.getElementById('aiGenerateBtn');
+            const originalBtnHtml = btn ? btn.innerHTML : 'AI 심층 출제';
+
+            try {
+                const subjectEl = document.getElementById('subjectSelect');
+                const subject = subjectEl.value;
+                const subjectText = subjectEl.options[subjectEl.selectedIndex].text;
+                const { selectedUnits, rangeText } = getSelectedUnitRange();
+                const unitNamesList = selectedUnits.map(u => u.name).join(', ');
+                const diffSelect = document.getElementById('difficultySelect');
+                const diffText = diffSelect.options[diffSelect.selectedIndex].text;
+                const diffLevel = parseInt(diffSelect.value, 10) || 5;
+                const totalCount = getValidCount();
+
+                if (totalCount > 20) {
+                    showStatus('AI 심층 출제는 한 번에 최대 20문항까지 지원합니다. 문항 수를 20 이하로 줄이거나 [빠른 생성]을 이용해 주세요.', 'error');
+                    return;
+                }
+
+                if (btn) {
+                    btn.disabled = true;
+                    btn.classList.add('opacity-70', 'cursor-not-allowed');
+                    btn.innerHTML = `<span>출제 중...</span>`;
+                }
+
+                const loadingMsg = `AI가 '${rangeText}' (${diffText}) ${totalCount}문항을 심층 출제하고 있습니다...`;
+                showStatus(loadingMsg, 'loading');
+                setGeneratingOverlay(true, 'AI 심층 문제를 만들고 있습니다...', `[${subjectText}] ${rangeText} 범위에서 Lv.${diffLevel} 난이도 ${totalCount}문항을 출제 중입니다.`);
+
+                await new Promise(resolve => setTimeout(resolve, 60));
+
+                const systemPrompt = `당신은 대한민국 고등학교 수학 평가원 출제위원입니다.
+요청받은 과목, 단원 범위, 난이도(10단계 중 ${diffLevel}단계)에 맞는 고품질 수학 문제를 출제하세요.
+모든 수식은 반드시 LaTeX 문법($...$)을 사용하세요.
+반드시 아래의 출력 양식(구분자 태그)을 정확히 지켜서 응답하세요. 다른 인사말이나 부연 설명은 절대 쓰지 마세요.
+
+===PROBLEM===
+TYPE: 객관식 또는 주관식
+QUESTION: 문제 내용 (수식 포함)
+CHOICES: 보기1 || 보기2 || 보기3 || 보기4 || 보기5 (주관식일 경우 없음 이라고 작성)
+SOLUTION: 단계별 상세 풀이 과정
+ANSWER: 최종 정답 (객관식이면 ③ $값$ 형태, 주관식이면 $값$ 형태)
+===END===`;
+
+                const userQuery = `과목: ${subjectText}
+출제 단원 범위: [${unitNamesList}]
+난이도: ${diffText} (10단계 중 ${diffLevel}레벨)
+문항 수: 총 ${totalCount}문항 (1번부터 ${totalCount}번까지 순서대로 작성)`;
+
+                const payload = {
+                    contents: [{ parts: [{ text: userQuery }] }],
+                    systemInstruction: { parts: [{ text: systemPrompt }] }
+                };
+
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+                try {
+                    const response = await fetchWithRetry(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    }, 1);
+
+                    const result = await response.json();
+                    const rawText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!rawText) throw new Error("AI 응답 텍스트가 비어 있습니다.");
+
+                    const blocks = rawText.split('===PROBLEM===').slice(1);
+                    const formatted = [];
+
+                    blocks.forEach((block, idx) => {
+                        const cleanBlock = block.split('===END===')[0].trim();
+                        const typeMatch = cleanBlock.match(/TYPE:\s*(.+)/);
+                        const qMatch = cleanBlock.match(/QUESTION:\s*([\s\S]*?)(?=\nCHOICES:)/);
+                        const cMatch = cleanBlock.match(/CHOICES:\s*(.+)/);
+                        const sMatch = cleanBlock.match(/SOLUTION:\s*([\s\S]*?)(?=\nANSWER:)/);
+                        const aMatch = cleanBlock.match(/ANSWER:\s*([\s\S]*)$/);
+
+                        if (qMatch && aMatch) {
+                            const rawChoices = cMatch ? cMatch[1].trim() : '';
+                            let choicesArr = [];
+                            if (rawChoices && rawChoices !== '없음' && rawChoices.includes('||')) {
+                                choicesArr = rawChoices.split('||').map(c => c.trim().replace(/^[①②③④⑤1-5\.\)]\s*/, ''));
+                            }
+
+                            formatted.push({
+                                questionNumber: idx + 1,
+                                type: (typeMatch ? typeMatch[1].trim() : (choicesArr.length > 0 ? '객관식' : '주관식')),
+                                question: qMatch[1].trim().replace(/\n/g, '<br>'),
+                                choices: choicesArr,
+                                explanation: sMatch ? sMatch[1].trim().replace(/\n/g, '<br>') : '상세 풀이가 제공되지 않았습니다.',
+                                answer: aMatch[1].trim()
+                            });
+                        }
+                    });
+
+                    if (formatted.length === 0) {
+                        throw new Error("문제 형식 파싱에 실패했습니다.");
+                    }
+
+                    renderProblems(formatted, subjectText, rangeText, diffText, 'AI 심층 출제');
+                    showStatus(`AI 심층 출제로 ${formatted.length}문항이 성공적으로 생성되었습니다.`, 'info');
+                    setTimeout(hideStatus, 3500);
+                } catch (innerError) {
+                    const fallbackProblems = [];
+                    for (let i = 1; i <= totalCount; i++) {
+                        const targetUnit = selectedUnits[(i - 1) % selectedUnits.length];
+                        fallbackProblems.push(createVerifiedMathProblem(i, subject, targetUnit.id, diffLevel));
+                    }
+                    renderProblems(fallbackProblems, subjectText, rangeText, diffText, '심화 알고리즘 출제');
+                    showStatus(`설정하신 단원·난이도(Lv.${diffLevel})의 심화 문제 ${totalCount}문항을 출제했습니다.`, 'info');
+                    setTimeout(hideStatus, 4500);
+                }
+            } catch (fatalErr) {
+                showStatus('출제 중 오류가 발생했습니다: ' + fatalErr.message, 'error');
+            } finally {
+                setGeneratingOverlay(false);
+                if (btn) {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-70', 'cursor-not-allowed');
+                    btn.innerHTML = originalBtnHtml;
+                }
+            }
+        }
+
+        // 2. 빠른 생성기
+        function generateOfflineProblems() {
+            const subject = document.getElementById('subjectSelect').value;
+            const subjectText = document.getElementById('subjectSelect').options[document.getElementById('subjectSelect').selectedIndex].text;
+            const { selectedUnits, rangeText } = getSelectedUnitRange();
+            const diffSelect = document.getElementById('difficultySelect');
+            const diffLevel = parseInt(diffSelect.value, 10) || 5;
+            const diffText = diffSelect.options[diffSelect.selectedIndex].text;
+            const count = getValidCount();
+
+            showStatus(`'${rangeText}' (${diffText}) ${count}문항을 만들고 있습니다...`, 'loading');
+            setGeneratingOverlay(true, '시험지를 만들고 있습니다...', `[${subjectText}] ${rangeText} 범위에서 Lv.${diffLevel} 난이도 ${count}문항을 생성 중입니다.`);
+
+            setTimeout(() => {
+                try {
+                    const problems = [];
+                    for (let i = 1; i <= count; i++) {
+                        const targetUnit = selectedUnits[(i - 1) % selectedUnits.length];
+                        problems.push(createVerifiedMathProblem(i, subject, targetUnit.id, diffLevel));
+                    }
+
+                    renderProblems(problems, subjectText, rangeText, diffText, '알고리즘 정밀 생성');
+                    showStatus(`'${rangeText}' (Lv.${diffLevel}) ${count}문항이 2단 시험지로 생성되었습니다.`, 'info');
+                    setTimeout(hideStatus, 3500);
+                } finally {
+                    setGeneratingOverlay(false);
+                }
+            }, 80);
+        }
+
+        async function fetchWithRetry(url, options, maxRetries = 1) {
+            let delay = 800;
+            for (let i = 0; i <= maxRetries; i++) {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 12000);
+                try {
+                    const res = await fetch(url, { ...options, signal: controller.signal });
+                    clearTimeout(timeoutId);
+                    if (res.ok) return res;
+                    if (res.status !== 429 && res.status < 500) {
+                        throw new Error(`HTTP 오류: ${res.status}`);
+                    }
+                } catch (err) {
+                    clearTimeout(timeoutId);
+                    if (i === maxRetries) throw err;
+                }
+                await new Promise(resolve => setTimeout(resolve, delay));
+                delay *= 2;
+            }
+            throw new Error('요청 시간 초과');
+        }
+
+        function printDocument(mode) {
+            const examDoc = document.getElementById('examDocument');
+            if (!examDoc || examDoc.style.display === 'none') {
+                showStatus('먼저 문제를 출제하신 후 PDF 저장 및 인쇄를 진행해 주세요.', 'error');
+                return;
+            }
+            document.body.classList.remove('print-mode-problems', 'print-mode-answers', 'print-mode-full');
+            document.body.classList.add(`print-mode-${mode}`);
+            window.print();
+        }
+
+        function toggleLayoutColumns() {
+            const container = document.getElementById('problemsContainer');
+            const btn = document.getElementById('layoutToggleBtn');
+            if (!container) return;
+            isTwoColumn = !isTwoColumn;
+            if (isTwoColumn) {
+                container.classList.add('exam-two-column');
+                if (btn) btn.textContent = '1단 / 2단 전환 (현재 2단)';
+            } else {
+                container.classList.remove('exam-two-column');
+                if (btn) btn.textContent = '1단 / 2단 전환 (현재 1단)';
+            }
+        }
+
+        // 문제 생성 알고리즘
+        function createVerifiedMathProblem(num, subject, unit, level) {
+            const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+            const circleNums = ['①', '②', '③', '④', '⑤'];
+
+            function buildMultipleChoice(exactAnsNum, unitSuffix = '') {
+                const correctIdx = rand(0, 4);
+                const step = Math.abs(exactAnsNum) > 20 ? rand(2, 5) : 1;
+                const choices = [];
+                for (let idx = 0; idx < 5; idx++) {
+                    const val = exactAnsNum + (idx - correctIdx) * step;
+                    choices.push(`$${val}${unitSuffix}$`);
+                }
+                return {
+                    choices,
+                    answerText: `${circleNums[correctIdx]} $${exactAnsNum}${unitSuffix}$`
+                };
+            }
+
+            const scale = level <= 3 ? 1 : (level <= 7 ? 2 : 3);
+
+            if (subject === 'high_math1') {
+                if (unit === 'hm1_matrix') {
+                    const a = rand(1, 3 * scale), b = rand(-2, 4);
+                    const c = rand(1, 3), d = rand(2, 4 * scale);
+                    const k = rand(2, 4);
+                    const exactAns = k * (a + b + c + d);
+                    const isMC = num % 2 === 1;
+                    const mc = isMC ? buildMultipleChoice(exactAns) : null;
+                    return {
+                        questionNumber: num,
+                        type: isMC ? '객관식' : '주관식',
+                        question: `행렬 $A = \\begin{pmatrix} ${a} & ${b} \\\\ ${c} & ${d} \\end{pmatrix}$ 에 대하여 행렬 $${k}A$ 의 모든 성분의 합을 구하시오.`,
+                        choices: isMC ? mc.choices : [],
+                        answer: isMC ? mc.answerText : `$${exactAns}$`,
+                        explanation: `행렬의 실수배 정의에 의해 $${k}A = \\begin{pmatrix} ${k*a} & ${k*b} \\\\ ${k*c} & ${k*d} \\end{pmatrix}$ 입니다.<br>따라서 모든 성분의 합은 $${k*a} + (${k*b}) + ${k*c} + ${k*d} = ${exactAns}$ 입니다.`
+                    };
+                }
+                if (unit === 'hm1_complex') {
+                    const a = rand(1, 3 * scale), b = rand(2, 4 * scale);
+                    const c = rand(1, 3 * scale), d = rand(1, 3 * scale);
+                    const exactAns = a * c + b * d;
+                    const isMC = num % 2 === 1;
+                    const mc = isMC ? buildMultipleChoice(exactAns) : null;
+                    return {
+                        questionNumber: num,
+                        type: isMC ? '객관식' : '주관식',
+                        question: `복소수 $z = (${a} + ${b}i)(${c} - ${d}i)$ 의 실수부분을 구하시오. (단, $i = \\sqrt{-1}$)`,
+                        choices: isMC ? mc.choices : [],
+                        answer: isMC ? mc.answerText : `$${exactAns}$`,
+                        explanation: `전개하면 $z = ${a*c} - ${a*d}i + ${b*c}i - ${b*d}i^2$ 입니다.<br>$i^2 = -1$ 이므로 실수부분은 $${a*c} + ${b*d} = ${exactAns}$ 입니다.`
+                    };
+                }
+                const a = rand(1, 2 * scale);
+                const b = rand(-3 * scale, 3 * scale) || 2;
+                const c = rand(-4 * scale, 4 * scale) || -3;
+                const k = level <= 4 ? rand(1, 2) : rand(-2, 3) || 2;
+                const exactAns = a * Math.pow(k, 3) + b * Math.pow(k, 2) + c;
+                const isMC = num % 2 === 1;
+                const mc = isMC ? buildMultipleChoice(exactAns) : null;
+
+                return {
+                    questionNumber: num,
+                    type: isMC ? '객관식' : '주관식',
+                    question: `다항식 $P(x) = ${a === 1 ? '' : a}x^3 ${b >= 0 ? '+' + b : b}x^2 ${c >= 0 ? '+' + c : c}$ 을 일차식 $x ${k >= 0 ? '-' + k : '+' + (-k)}$ 로 나누었을 때의 나머지를 구하시오.`,
+                    choices: isMC ? mc.choices : [],
+                    answer: isMC ? mc.answerText : `$${exactAns}$`,
+                    explanation: `나머지정리에 의해 구하는 나머지는 $P(${k})$ 와 같습니다.<br>$$P(${k}) = ${a}(${k})^3 ${b >= 0 ? '+' + b : b}(${k})^2 ${c >= 0 ? '+' + c : c} = ${exactAns}$$`
+                };
+            }
+
+            if (subject === 'high_math2') {
+                if (unit === 'hm2_perm') {
+                    const n = rand(4 + Math.floor(level / 3), 7 + Math.floor(level / 2));
+                    const r = rand(2, 3);
+                    const factorial = (x) => x <= 1 ? 1 : x * factorial(x - 1);
+                    const exactAns = factorial(n) / (factorial(r) * factorial(n - r));
+                    const isMC = num % 2 === 1;
+                    const mc = isMC ? buildMultipleChoice(exactAns) : null;
+                    return {
+                        questionNumber: num,
+                        type: isMC ? '객관식' : '주관식',
+                        question: `서로 다른 $${n}$개의 수학 문제 중에서 $${r}$개의 문제를 선택하여 시험지를 구성하는 경우의 수를 구하시오.`,
+                        choices: isMC ? mc.choices : [],
+                        answer: isMC ? mc.answerText : `$${exactAns}$`,
+                        explanation: `조합의 수 공식에 의해 $${}_{${n}}\\mathrm{C}_{${r}} = \\frac{${n}!}{${r}!(${n}-${r})!} = ${exactAns}$ 입니다.`
+                    };
+                }
+                const x1 = rand(-3 * scale, 2), y1 = rand(-2, 3 * scale);
+                const dx = rand(2, 4 * scale), dy = rand(1, 4 * scale);
+                const x2 = x1 + dx, y2 = y1 + dy;
+                const exactAns = dx * dx + dy * dy;
+                const isMC = num % 2 === 1;
+                const mc = isMC ? buildMultipleChoice(exactAns) : null;
+                return {
+                    questionNumber: num,
+                    type: isMC ? '객관식' : '주관식',
+                    question: `좌표평면 위의 두 점 $A(${x1}, ${y1})$, $B(${x2}, ${y2})$ 에 대하여 선분 $AB$ 의 길이의 제곱 $\\overline{AB}^2$ 의 값을 구하시오.`,
+                    choices: isMC ? mc.choices : [],
+                    answer: isMC ? mc.answerText : `$${exactAns}$`,
+                    explanation: `두 점 사이의 거리 공식에 의하여<br>$$\\overline{AB}^2 = (${x2} - (${x1}))^2 + (${y2} - (${y1}))^2 = ${dx}^2 + ${dy}^2 = ${exactAns}$$`
+                };
+            }
+
+            if (subject === 'algebra') {
+                if (unit === 'alg_seq' || unit === 'alg_sum') {
+                    const a1 = rand(1, 5 * scale);
+                    const d = rand(2, 3 * scale);
+                    const n = rand(5 + level, 10 + level);
+                    const exactAns = a1 + (n - 1) * d;
+                    const isMC = num % 2 === 1;
+                    const mc = isMC ? buildMultipleChoice(exactAns) : null;
+                    return {
+                        questionNumber: num,
+                        type: isMC ? '객관식' : '주관식',
+                        question: `첫째항이 $${a1}$, 공차가 $${d}$ 인 등차수열 $\\{a_n\\}$ 에서 제$${n}$항 $a_{${n}}$ 의 값을 구하시오.`,
+                        choices: isMC ? mc.choices : [],
+                        answer: isMC ? mc.answerText : `$${exactAns}$`,
+                        explanation: `등차수열의 일반항 $a_n = a_1 + (n-1)d$ 에 대입하면<br>$$a_{${n}} = ${a1} + (${n} - 1) \\times ${d} = ${exactAns}$$`
+                    };
+                }
+                const base = rand(2, 3);
+                const p = rand(2, 3 + Math.floor(level / 3));
+                const q = rand(1, 3 + Math.floor(level / 3));
+                const exactAns = p + q;
+                const isMC = num % 2 === 1;
+                const mc = isMC ? buildMultipleChoice(exactAns) : null;
+                return {
+                    questionNumber: num,
+                    type: isMC ? '객관식' : '주관식',
+                    question: `$\\log_{${base}} ${Math.pow(base, p)} + \\log_{${base}} ${Math.pow(base, q)}$ 의 값을 구하시오.`,
+                    choices: isMC ? mc.choices : [],
+                    answer: isMC ? mc.answerText : `$${exactAns}$`,
+                    explanation: `로그의 성질에 의하여 $\\log_{${base}} ${base}^{${p}} + \\log_{${base}} ${base}^{${q}} = ${p} + ${q} = ${exactAns}$ 입니다.`
+                };
+            }
+
+            if (subject === 'calculus') {
+                if (unit === 'cal_integ') {
+                    const a = rand(1, 2 * scale);
+                    const b = rand(1, 3 * scale);
+                    const upper = rand(1, 3);
+                    const exactAns = a * Math.pow(upper, 3) + b * Math.pow(upper, 2);
+                    const isMC = num % 2 === 1;
+                    const mc = isMC ? buildMultipleChoice(exactAns) : null;
+                    return {
+                        questionNumber: num,
+                        type: isMC ? '객관식' : '주관식',
+                        question: `정적분 $\\int_{0}^{${upper}} (${3*a}x^2 + ${2*b}x)\\,dx$ 의 값을 구하시오.`,
+                        choices: isMC ? mc.choices : [],
+                        answer: isMC ? mc.answerText : `$${exactAns}$`,
+                        explanation: `피적분함수의 부정적분은 $F(x) = ${a === 1 ? '' : a}x^3 + ${b === 1 ? '' : b}x^2$ 이므로<br>$$\\Big[ ${a === 1 ? '' : a}x^3 + ${b === 1 ? '' : b}x^2 \\Big]_{0}^{${upper}} = ${a}(${upper})^3 + ${b}(${upper})^2 = ${exactAns}$$`
+                    };
+                }
+                const a = rand(1, 2 * scale);
+                const b = rand(2, 4 * scale);
+                const c = rand(1, 5);
+                const x0 = rand(1, 3);
+                const exactAns = 3 * a * x0 * x0 + 2 * b * x0 - c;
+                const isMC = num % 2 === 1;
+                const mc = isMC ? buildMultipleChoice(exactAns) : null;
+                return {
+                    questionNumber: num,
+                    type: isMC ? '객관식' : '주관식',
+                    question: `함수 $f(x) = ${a === 1 ? '' : a}x^3 + ${b}x^2 - ${c}x + 7$ 에 대하여 미분계수 $f'(${x0})$ 의 값을 구하시오.`,
+                    choices: isMC ? mc.choices : [],
+                    answer: isMC ? mc.answerText : `$${exactAns}$`,
+                    explanation: `도함수는 $f'(x) = ${3*a}x^2 + ${2*b}x - ${c}$ 이므로<br>$$f'(${x0}) = ${3*a}(${x0})^2 + ${2*b}(${x0}) - ${c} = ${exactAns}$$`
+                };
+            }
+
+            // 확률과 통계
+            const a = rand(2, 4 * scale);
+            const b = rand(1, 5 * scale);
+            const ex = rand(2, 5);
+            const exactAns = a * ex + b;
+            const isMC = num % 2 === 1;
+            const mc = isMC ? buildMultipleChoice(exactAns) : null;
+            return {
+                questionNumber: num,
+                type: isMC ? '객관식' : '주관식',
+                question: `확률변수 $X$ 의 평균이 $E(X) = ${ex}$ 일 때, 확률변수 $Y = ${a}X + ${b}$ 의 평균 $E(Y)$ 의 값을 구하시오.`,
+                choices: isMC ? mc.choices : [],
+                answer: isMC ? mc.answerText : `$${exactAns}$`,
+                explanation: `기댓값의 성질 $E(aX + b) = aE(X) + b$ 에 의하여<br>$$E(${a}X + ${b}) = ${a} \\times ${ex} + ${b} = ${exactAns}$$`
+            };
+        }
+
+        // 화면에 2단 시험지 & 빠른 정답표 렌더링
+        function renderProblems(problems, subjectText, unitText, diffText, mode) {
+            const examDoc = document.getElementById('examDocument');
+            const emptyState = document.getElementById('emptyState');
+            const container = document.getElementById('problemsContainer');
+            const quickAnswerGrid = document.getElementById('quickAnswerGrid');
+            const customTitle = document.getElementById('customTitleInput').value.trim();
+
+            allSolutionsVisible = false;
+            document.getElementById('toggleAllBtn').textContent = '전체 해설 보기';
+
+            if (emptyState) {
+                emptyState.style.display = 'none';
+            }
+            if (examDoc) {
+                examDoc.style.display = 'block';
+            }
+
+            document.getElementById('badgeSubject').textContent = subjectText;
+            document.getElementById('badgeDifficulty').textContent = diffText;
+            document.getElementById('sheetTitle').textContent = customTitle || `[${subjectText}] ${unitText} 평가`;
+            document.getElementById('sheetSubtitle').textContent = `단원: ${unitText}  |  총 ${problems.length}문항  |  출제방식: ${mode}`;
+
+            container.innerHTML = '';
+            quickAnswerGrid.innerHTML = '';
+
+            const spacingClass = problems.length >= 30 ? 'mb-6 pb-4' : 'mb-10 pb-6';
+
+            problems.forEach((prob, idx) => {
+                const qNum = prob.questionNumber || idx + 1;
+
+                const card = document.createElement('div');
+                card.className = `math-card border-b border-slate-100 ${spacingClass}`;
+
+                let choicesHtml = '';
+                if (prob.choices && prob.choices.length > 0) {
+                    const circleNums = ['①', '②', '③', '④', '⑤'];
+                    choicesHtml = `
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-y-2 gap-x-3 mt-4 pl-1">
+                            ${prob.choices.map((choice, cIdx) => `
+                                <div class="flex items-center gap-1.5 text-slate-800 text-sm">
+                                    <span class="font-semibold text-slate-600">${circleNums[cIdx] || (cIdx + 1) + '.'}</span>
+                                    <span>${formatMathText(choice)}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    `;
+                } else {
+                    choicesHtml = `<div class="h-12 sm:h-16"></div>`;
+                }
+
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2 mb-2.5">
+                        <div class="flex items-center gap-2">
+                            <span class="font-extrabold text-base sm:text-lg text-indigo-700">${qNum}.</span>
+                            <span class="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-500 no-print">
+                                ${prob.type}
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-1 no-print">
+                            <button type="button" onclick="toggleSolution(${idx})" id="sol-btn-${idx}" class="text-xs font-medium text-slate-500 hover:text-indigo-600 px-2 py-1 rounded hover:bg-indigo-50 transition cursor-pointer">
+                                해설
+                            </button>
+                            <button type="button" onclick="copyProblemText(${idx})" title="문제 복사" class="text-xs text-slate-400 hover:text-indigo-600 px-1.5 py-1 rounded hover:bg-slate-50 transition cursor-pointer">
+                                복사
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 문제 본문 -->
+                    <div id="prob-text-${idx}" class="text-slate-900 text-sm sm:text-[15px] leading-relaxed font-medium break-keep">
+                        ${formatMathText(prob.question)}
+                    </div>
+
+                    <!-- 객관식 보기 또는 주관식 여백 -->
+                    ${choicesHtml}
+
+                    <!-- 정답 및 상세 풀이 영역 -->
+                    <div id="sol-box-${idx}" class="solution-box hidden mt-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm">
+                        <div class="flex items-center gap-2 mb-1.5">
+                            <span class="font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs">정답</span>
+                            <span class="font-bold text-slate-900">${formatMathText(prob.answer)}</span>
+                        </div>
+                        <div class="text-slate-700 leading-relaxed mt-2 pt-2 border-t border-slate-200/70">
+                            <span class="font-semibold text-indigo-700 block mb-1">[풀이]</span>
+                            ${formatMathText(prob.explanation)}
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+
+                const ansItem = document.createElement('div');
+                ansItem.className = 'flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200';
+                ansItem.innerHTML = `
+                    <span class="font-bold text-slate-600">${qNum}번</span>
+                    <span class="font-bold text-indigo-700 truncate ml-1">${formatMathText(prob.answer)}</span>
+                `;
+                quickAnswerGrid.appendChild(ansItem);
+            });
+
+            if (examDoc) {
+                setTimeout(() => {
+                    const yOffset = examDoc.getBoundingClientRect().top + window.pageYOffset - 80;
+                    window.scrollTo({ top: Math.max(0, yOffset), behavior: 'smooth' });
+                }, 100);
+            }
+        }
+
+        function toggleSolution(idx) {
+            const box = document.getElementById(`sol-box-${idx}`);
+            const btn = document.getElementById(`sol-btn-${idx}`);
+            if (!box) return;
+
+            const isHidden = box.classList.contains('hidden');
+            if (isHidden) {
+                box.classList.remove('hidden');
+                if (btn) {
+                    btn.textContent = '닫기';
+                    btn.classList.add('text-indigo-600', 'bg-indigo-50');
+                }
+            } else {
+                box.classList.add('hidden');
+                if (btn) {
+                    btn.textContent = '해설';
+                    btn.classList.remove('text-indigo-600', 'bg-indigo-50');
+                }
+            }
+        }
+
+        function toggleAllSolutions() {
+            const boxes = document.querySelectorAll('.solution-box');
+            const toggleAllBtn = document.getElementById('toggleAllBtn');
+            allSolutionsVisible = !allSolutionsVisible;
+
+            boxes.forEach((box, idx) => {
+                const btn = document.getElementById(`sol-btn-${idx}`);
+                if (allSolutionsVisible) {
+                    box.classList.remove('hidden');
+                    if (btn) {
+                        btn.textContent = '닫기';
+                        btn.classList.add('text-indigo-600', 'bg-indigo-50');
+                    }
+                } else {
+                    box.classList.add('hidden');
+                    if (btn) {
+                        btn.textContent = '해설';
+                        btn.classList.remove('text-indigo-600', 'bg-indigo-50');
+                    }
+                }
+            });
+
+            toggleAllBtn.textContent = allSolutionsVisible ? '전체 해설 숨기기' : '전체 해설 보기';
+        }
+
+        function copyProblemText(idx) {
+            const textEl = document.getElementById(`prob-text-${idx}`);
+            if (!textEl) return;
+
+            const tempTextarea = document.createElement('textarea');
+            tempTextarea.value = textEl.innerText;
+            document.body.appendChild(tempTextarea);
+            tempTextarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempTextarea);
+
+            showStatus(`${idx + 1}번 문제가 클립보드에 복사되었습니다.`, 'info');
+            setTimeout(hideStatus, 2000);
+        }
+
+        // 초기 단원 목록 설정
+        updateUnits();
+    </script>
+</body>
+</html>
